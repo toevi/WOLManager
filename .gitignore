@@ -51,3 +51,7 @@ computers.json
 *.cache
 *.tmp
 *.log
+
+# ===== MSIX build output =====
+packaging/Layout/
+packaging/Output/

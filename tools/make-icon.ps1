@@ -2,7 +2,8 @@
 # Replaces the old ico.ico, which was an unlicensed stock preview with a watermark.
 # Small sizes (under 32 px) drop the monitor and keep a bold power symbol, which stays readable.
 # Run: powershell -ExecutionPolicy Bypass -File tools\make-icon.ps1
-# Writes: ico.ico (exe, window, tray, installer) and Assets\AppIcon-<size>.png (README, Store).
+# Writes: ico.ico (exe, window, tray, installer), Assets\AppIcon-<size>.png (README, Store listing)
+# and packaging\Assets\* (MSIX tiles and logos).
 Add-Type -AssemblyName System.Drawing
 $root = Split-Path $PSScriptRoot -Parent
 $assets = Join-Path $root 'Assets'
@@ -71,6 +72,37 @@ function Draw([int]$size) {
     $g.DrawImage($big, 0, 0, $size, $size)
     $g.Dispose(); $big.Dispose()
     return $small
+}
+
+# Icon centred on a transparent canvas of any shape (MSIX tiles and logos)
+function Place([int]$w, [int]$h, [double]$fill) {
+    $side = [int][Math]::Round([Math]::Min($w, $h) * $fill)
+    $icon = Draw $side
+    $canvas = New-Object Drawing.Bitmap $w, $h
+    $g = [Drawing.Graphics]::FromImage($canvas)
+    $g.Clear([Drawing.Color]::Transparent)
+    $g.DrawImage($icon, [int](($w - $side) / 2), [int](($h - $side) / 2), $side, $side)
+    $g.Dispose(); $icon.Dispose()
+    return $canvas
+}
+function SaveAsset([string]$name, [int]$w, [int]$h, [double]$fill) {
+    $b = Place $w $h $fill; $b.Save((Join-Path $msixAssets $name), [Drawing.Imaging.ImageFormat]::Png); $b.Dispose()
+}
+
+# MSIX visual assets (packaging\Assets), names with resource qualifiers resolved by resources.pri
+$msixAssets = Join-Path $root 'packaging\Assets'
+New-Item -ItemType Directory -Force $msixAssets | Out-Null
+foreach ($scale in 100, 125, 150, 200, 400) {
+    $f = $scale / 100
+    SaveAsset "Square44x44Logo.scale-$scale.png" ([int](44 * $f)) ([int](44 * $f)) 1.0
+    SaveAsset "Square150x150Logo.scale-$scale.png" ([int](150 * $f)) ([int](150 * $f)) 0.66
+    SaveAsset "Wide310x150Logo.scale-$scale.png" ([int](310 * $f)) ([int](150 * $f)) 0.66
+    SaveAsset "StoreLogo.scale-$scale.png" ([int](50 * $f)) ([int](50 * $f)) 1.0
+}
+foreach ($t in 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256) {
+    SaveAsset "Square44x44Logo.targetsize-$t.png" $t $t 1.0
+    SaveAsset "Square44x44Logo.targetsize-${t}_altform-unplated.png" $t $t 1.0
+    SaveAsset "Square44x44Logo.targetsize-${t}_altform-lightunplated.png" $t $t 1.0
 }
 
 foreach ($t in 256, 512) {
