@@ -59,9 +59,9 @@ namespace WOLManager
                     "IMPORTANT: Name must be identical to the network computer name!\n\n" +
                     "TIP: Use \"Add Scan\" button in main window for automatic discovery!\n\n" +
                     "WAYS TO CHECK THE NAME:\n" +
-                    "� Check names in Explorer - Network\n" +
-                    "� CMD: hostname\n" +
-                    "� PowerShell: $env:COMPUTERNAME\n\n" +
+                    "• Check names in Explorer - Network\n" +
+                    "• CMD: hostname\n" +
+                    "• PowerShell: $env:COMPUTERNAME\n\n" +
                     "Computer names work better than IP addresses for network resource access!",
                     "Computer name required",
                     MessageBoxButtons.OK,

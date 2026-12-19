@@ -51,6 +51,7 @@ namespace WOLManager
             btnRemove.Click  += BtnRemove_Click;
             // Misc
             btnHelp.Click    += BtnHelp_Click;
+            btnAbout.Click   += (s, e) => { using var about = new AboutForm(Icon); about.ShowDialog(this); };
             btnSetName.Click += StatusTimer_Tick;
 
             dgvComputers.CellDoubleClick += DgvComputers_CellDoubleClick;
@@ -80,13 +81,20 @@ namespace WOLManager
             UpdateStatusBar("Ready - Double-click on computer to wake up, or use buttons on the right");
         }
 
-        private void Form1_Resize(object sender, EventArgs e)
+        private bool _trayHintShown;
+
+        private void Form1_Resize(object? sender, EventArgs e)
         {
             if (WindowState == FormWindowState.Minimized)
             {
                 Hide();
                 notifyIcon1.Visible = true;
-                notifyIcon1.ShowBalloonTip(2000, "WOL Manager", "Minimized to tray — double-click to restore", ToolTipIcon.Info);
+                // Explain the tray once per session, not on every minimize
+                if (!_trayHintShown)
+                {
+                    _trayHintShown = true;
+                    notifyIcon1.ShowBalloonTip(2000, "WOL Manager", "Minimized to tray — double-click to restore", ToolTipIcon.Info);
+                }
             }
         }
 
@@ -110,14 +118,19 @@ namespace WOLManager
 
             try
             {
-                UpdateStatusBar("Checking computers status...");
+                if (!AnyWakeWatch())
+                    UpdateStatusBar("Checking computers status...");
 
                 // Snapshot the list — it may change while the check is running
                 var snapshot = computers.ToList();
 
                 var tasks = snapshot.Select(async computer =>
                 {
-                    computer.IsOnline = await IsComputerOnline(computer);
+                    bool online = await IsComputerOnline(computer);
+                    // A wake watch owns this computer's status: an older offline result from this
+                    // check must not overwrite the "online" the watch may have set meanwhile
+                    if (!IsWakeWatched(computer))
+                        computer.IsOnline = online;
                     return computer;
                 });
 
@@ -133,10 +146,12 @@ namespace WOLManager
                     bindingSource.ResetBindings(false);
                 }
 
-                // Podsumowanie statusu
+                // Status summary
                 var onlineCount = snapshot.Count(c => c.IsOnline);
                 var totalCount = snapshot.Count;
-                UpdateStatusBar($"Status updated: {onlineCount}/{totalCount} computers online");
+                // Do not overwrite the "waiting for ... to come online" progress of a wake
+                if (!AnyWakeWatch())
+                    UpdateStatusBar($"Status updated: {onlineCount}/{totalCount} computers online");
             }
             finally
             {
@@ -184,33 +199,65 @@ namespace WOLManager
 
         private void LoadComputers()
         {
+            var path = CONFIG_FILE;
+            // One-time migration: old %APPDATA%\WOLMenager folder first, then the working directory
+            if (!File.Exists(path) && File.Exists(LEGACY_APPDATA_CONFIG))
+            {
+                path = LEGACY_APPDATA_CONFIG;
+            }
+            else if (!File.Exists(path) && File.Exists(LEGACY_CONFIG_FILE))
+            {
+                path = LEGACY_CONFIG_FILE;
+            }
+
+            if (!File.Exists(path)) return;
+
             try
             {
-                var path = CONFIG_FILE;
-                // Jednorazowa migracja: najpierw stary folder %APPDATA%\WOLMenager, potem katalog roboczy
-                if (!File.Exists(path) && File.Exists(LEGACY_APPDATA_CONFIG))
-                {
-                    path = LEGACY_APPDATA_CONFIG;
-                }
-                else if (!File.Exists(path) && File.Exists(LEGACY_CONFIG_FILE))
-                {
-                    path = LEGACY_CONFIG_FILE;
-                }
+                var json = File.ReadAllText(path);
+                // A JSON "null" root is as unusable as a broken file - do not let it pass as an empty list
+                computers = JsonSerializer.Deserialize<List<Computer>>(json)
+                    ?? throw new JsonException("The file holds no computer list (null).");
 
-                if (File.Exists(path))
-                {
-                    var json = File.ReadAllText(path);
-                    computers = JsonSerializer.Deserialize<List<Computer>>(json) ?? new List<Computer>();
-                }
+                // Write the migrated list to the current location right away
+                if (path != CONFIG_FILE) SaveComputers();
             }
-            catch
+            catch (Exception ex)
             {
+                // An unreadable file used to be replaced silently by an empty list on the next save,
+                // losing every computer. Keep a copy aside and tell the user.
                 computers = new List<Computer>();
+                string backup = path + $".broken-{DateTime.Now:yyyyMMdd-HHmmss}";
+                string note;
+                try
+                {
+                    File.Copy(path, backup, overwrite: false);
+                    note = $"Copy kept as: {backup}";
+                }
+                catch (Exception copyEx)
+                {
+                    // Without a copy, saving would destroy the only version of the list: refuse to save
+                    _saveBlocked = true;
+                    note = $"A copy could not be made ({copyEx.Message}).\n" +
+                           "Changes will NOT be saved until the file is fixed or moved away and WOL Manager is restarted.";
+                }
+                MessageBox.Show(
+                    $"The computer list could not be read and was not loaded:\n{ex.Message}\n\n" +
+                    $"File: {path}\n{note}",
+                    "WOL Manager", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
+        // Set when an unreadable list could not be backed up; saving would overwrite it.
+        private bool _saveBlocked;
+
         private void SaveComputers()
         {
+            if (_saveBlocked)
+            {
+                UpdateStatusBar("Not saved: the unreadable computer list could not be backed up (see the message at start)");
+                return;
+            }
             try
             {
                 var dir = Path.GetDirectoryName(CONFIG_FILE);
@@ -219,7 +266,11 @@ namespace WOLManager
                     Directory.CreateDirectory(dir);
                 }
                 var json = JsonSerializer.Serialize(computers, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(CONFIG_FILE, json);
+                // Write to a temp file first so a crash or full disk never leaves a half-written list
+                // Unique name, so two instances saving at once never share a temp file
+                var tmp = CONFIG_FILE + "." + Path.GetRandomFileName() + ".tmp";
+                File.WriteAllText(tmp, json);
+                File.Move(tmp, CONFIG_FILE, overwrite: true);
             }
             catch (Exception ex)
             {
@@ -233,16 +284,17 @@ namespace WOLManager
         // targeting both limited broadcast (255.255.255.255) and the configured directed broadcast.
         // This ensures the packet leaves via the real LAN NIC, not a virtual one (Hyper-V/VPN),
         // and does not rely on the network hardware flooding directed broadcasts.
-        private void WakeOnLan(Computer computer)
+        // Returns false (after showing the error) when no packet could be sent.
+        private bool WakeOnLan(Computer computer)
         {
             try
             {
                 if (string.IsNullOrWhiteSpace(computer.MacAddress))
-                    throw new ArgumentException("Brak adresu MAC – nie można wysłać pakietu WOL");
+                    throw new ArgumentException("No MAC address set - cannot send the magic packet.");
 
                 var mac = computer.MacAddress.Replace(":", "").Replace("-", "").Replace(" ", "");
-                if (mac.Length != 12)
-                    throw new ArgumentException("Nieprawidłowy format adresu MAC");
+                if (mac.Length != 12 || !mac.All(Uri.IsHexDigit))
+                    throw new ArgumentException($"Invalid MAC address: {computer.MacAddress}");
 
                 byte[] macBytes = new byte[6];
                 for (int i = 0; i < 6; i++)
@@ -250,7 +302,7 @@ namespace WOLManager
                     macBytes[i] = Convert.ToByte(mac.Substring(i * 2, 2), 16);
                 }
 
-                // Magic packet: 6x 0xFF + 16x adres MAC = 102 bajty
+                // Magic packet: 6x 0xFF + 16x MAC address = 102 bytes
                 byte[] packet = new byte[102];
                 for (int i = 0; i < 6; i++)
                     packet[i] = 0xFF;
@@ -259,7 +311,7 @@ namespace WOLManager
 
                 int port = computer.Port > 0 ? computer.Port : 9;
 
-                // Adresy docelowe: zawsze limited broadcast, plus skonfigurowany directed broadcast
+                // Targets: always limited broadcast, plus the configured directed broadcast
                 var targets = new List<IPEndPoint> { new IPEndPoint(IPAddress.Broadcast, port) };
                 if (!string.IsNullOrWhiteSpace(computer.Broadcast)
                     && IPAddress.TryParse(computer.Broadcast, out var dir)
@@ -276,27 +328,41 @@ namespace WOLManager
                         // Bind to a specific NIC so the packet exits through that interface
                         using var client = new UdpClient(new IPEndPoint(localIp, 0)) { EnableBroadcast = true };
                         foreach (var ep in targets)
-                            client.Send(packet, packet.Length, ep);
-                        sentAny = true;
+                        {
+                            try
+                            {
+                                client.Send(packet, packet.Length, ep);
+                                sentAny = true;   // one packet out is a success
+                            }
+                            catch { /* try the next target */ }
+                        }
                     }
-                    catch { /* spróbuj kolejną kartę */ }
+                    catch { /* try the next adapter */ }
                 }
 
                 // Fallback if binding to any specific NIC failed
                 if (!sentAny)
                 {
                     using var client = new UdpClient { EnableBroadcast = true };
+                    Exception? last = null;
                     foreach (var ep in targets)
-                        client.Send(packet, packet.Length, ep);
+                    {
+                        try { client.Send(packet, packet.Length, ep); sentAny = true; }
+                        catch (Exception ex) { last = ex; }
+                    }
+                    if (!sentAny) throw last ?? new InvalidOperationException("No network adapter could send the packet.");
                 }
+                return true;
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"WOL packet sending error: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"Cannot send the Wake-on-LAN packet to {computer.Name}:\n{ex.Message}",
+                    "Wake-on-LAN", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
             }
         }
 
-        // Aktywne adresy IPv4 wszystkich kart (bez loopback i APIPA 169.254.x.x)
+        // Active IPv4 addresses of all adapters (no loopback, no APIPA 169.254.x.x)
         private static IEnumerable<IPAddress> GetActiveIPv4Addresses()
         {
             var list = new List<IPAddress>();
@@ -339,7 +405,7 @@ namespace WOLManager
                             var reply = await ping.SendPingAsync(computer.IP, 1500);
                             if (reply.Status == IPStatus.Success) return true;
                         }
-                        catch { /* spróbuj ponownie */ }
+                        catch { /* retry */ }
                     }
                     return false;
                 }
@@ -394,34 +460,67 @@ namespace WOLManager
             }
         }
 
+        // How long to keep watching a woken computer: a cold boot often takes 30-90 s.
+        private const int WakeWatchSeconds = 120;
+        private const int WakeWatchStepSeconds = 5;
+        // Computers currently being watched after a wake, so repeated clicks do not stack watchers.
+        // Status checks read it from a worker thread, so every access takes the lock.
+        private readonly HashSet<Computer> _wakeWatch = new();
+
+        private bool AnyWakeWatch() { lock (_wakeWatch) return _wakeWatch.Count > 0; }
+        private bool IsWakeWatched(Computer c) { lock (_wakeWatch) return _wakeWatch.Contains(c); }
+
         private async Task WakeUpComputer(Computer computer)
         {
             try
             {
-                WakeOnLan(computer);
-                UpdateStatusBar($"WOL packet sent to {computer.Name}");
-
-                MessageBox.Show($"⚡ Wybudzono > {computer.Name}",
-                    "Wake-on-LAN",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-
-                await Task.Delay(3000); // wait 3 s then check if the machine responded
-                computer.IsOnline = await IsComputerOnline(computer);
-                bindingSource.ResetBindings(false);
-                
-                if (computer.IsOnline)
+                if (!WakeOnLan(computer))
                 {
-                    UpdateStatusBar($"{computer.Name} is online");
-                    // Tray balloon — useful when the app is minimized
-                    notifyIcon1.BalloonTipTitle = "WOL Manager";
-                    notifyIcon1.BalloonTipText = $"{computer.Name} is now online!";
-                    notifyIcon1.BalloonTipIcon = ToolTipIcon.Info;
-                    notifyIcon1.ShowBalloonTip(4000);
+                    UpdateStatusBar($"Magic packet NOT sent to {computer.Name}");
+                    return;
                 }
-                else
+
+                bool added;
+                lock (_wakeWatch) added = _wakeWatch.Add(computer);
+                if (!added)
                 {
-                    UpdateStatusBar($"{computer.Name} is not responding yet");
+                    UpdateStatusBar($"Magic packet sent again to {computer.Name} - still waiting for it to come online");
+                    return;
+                }
+
+                try
+                {
+                    // Used to check once after 3 s, which almost never caught a booting machine.
+                    // Watch for up to 2 minutes instead and report as soon as it answers.
+                    // Deadline on elapsed time, so slow probes do not stretch the 2 minutes
+                    var watch = Stopwatch.StartNew();
+                    while (watch.Elapsed.TotalSeconds < WakeWatchSeconds)
+                    {
+                        UpdateStatusBar($"Magic packet sent to {computer.Name} - waiting for it to come online ({(int)watch.Elapsed.TotalSeconds} s)");
+                        await Task.Delay(WakeWatchStepSeconds * 1000);
+                        if (IsDisposed || !computers.Contains(computer)) return;
+
+                        if (await IsComputerOnline(computer))
+                        {
+                            computer.IsOnline = true;
+                            bindingSource.ResetBindings(false);
+                            UpdateStatusBar($"{computer.Name} is online");
+                            // Tray balloon — useful when the app is minimized
+                            if (notifyIcon1.Visible)
+                            {
+                                notifyIcon1.BalloonTipTitle = "WOL Manager";
+                                notifyIcon1.BalloonTipText = $"{computer.Name} is now online!";
+                                notifyIcon1.BalloonTipIcon = ToolTipIcon.Info;
+                                notifyIcon1.ShowBalloonTip(4000);
+                            }
+                            return;
+                        }
+                    }
+                    UpdateStatusBar($"{computer.Name} did not respond within {WakeWatchSeconds / 60} min - check its WOL settings (Help)");
+                }
+                finally
+                {
+                    lock (_wakeWatch) _wakeWatch.Remove(computer);
                 }
             }
             catch (Exception ex)
@@ -529,7 +628,7 @@ namespace WOLManager
                     UpdateStatusBar("Checking status of new computers...");
                     _ = Task.Run(async () => await CheckAllComputersStatus());
                     
-                    // Podsumowanie
+                    // Summary
                     var summary = $"✅ Successfully added: {addedCount} computers";
                     if (skippedCount > 0)
                     {
@@ -592,6 +691,11 @@ namespace WOLManager
         {
             if (dgvComputers.CurrentRow?.DataBoundItem is Computer computer)
             {
+                var confirm = MessageBox.Show($"Remove \"{computer.Name}\" from the list?",
+                    "Remove computer", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2);
+                if (confirm != DialogResult.Yes) return;
+
                 computers.Remove(computer);
                 bindingSource.ResetBindings(false);
                 SaveComputers();
@@ -615,7 +719,7 @@ namespace WOLManager
                         return;
                     }
 
-                    // Uruchom  Desktop Connection z parametrem IP
+                    // Launch Remote Desktop Connection for the IP
                     var processInfo = new ProcessStartInfo
                     {
                         FileName = "mstsc",
@@ -737,23 +841,23 @@ namespace WOLManager
             }
         }
 
-        private void BtnRestart_Click(object sender, EventArgs e)
+        private async void BtnRestart_Click(object? sender, EventArgs e)
         {
             if (dgvComputers.CurrentRow?.DataBoundItem is Computer computer)
-                SendPowerCommand(computer, "/r", "Restart");
+                await SendPowerCommand(computer, "/r", "Restart");
             else
                 UpdateStatusBar("Select a computer from the list!");
         }
 
-        private void BtnShutdown_Click(object sender, EventArgs e)
+        private async void BtnShutdown_Click(object? sender, EventArgs e)
         {
             if (dgvComputers.CurrentRow?.DataBoundItem is Computer computer)
-                SendPowerCommand(computer, "/s", "Shutdown");
+                await SendPowerCommand(computer, "/s", "Shutdown");
             else
                 UpdateStatusBar("Select a computer from the list!");
         }
 
-        private void SendPowerCommand(Computer computer, string flag, string label)
+        private async Task SendPowerCommand(Computer computer, string flag, string label)
         {
             var confirm = MessageBox.Show(
                 $"{label} computer \"{computer.Name}\"?\n\nIP: {computer.IP}",
@@ -764,7 +868,7 @@ namespace WOLManager
 
             try
             {
-                // Dla zdalnego shutdown Windows wymaga: File and Printer Sharing + admin$ share + prawa admina
+                // Remote shutdown needs File and Printer Sharing, the admin$ share and admin rights on the target
                 var target = !string.IsNullOrWhiteSpace(computer.Name) ? computer.Name : computer.IP;
                 if (string.IsNullOrWhiteSpace(target))
                 {
@@ -777,6 +881,7 @@ namespace WOLManager
                     FileName = "shutdown.exe",
                     UseShellExecute = false,
                     CreateNoWindow = true,
+                    RedirectStandardOutput = true,
                     RedirectStandardError = true
                 };
                 psi.ArgumentList.Add(flag);
@@ -787,14 +892,24 @@ namespace WOLManager
                 psi.ArgumentList.Add("/c");
                 psi.ArgumentList.Add($"{label} by WOL Manager");
 
-                using var p = Process.Start(psi);
-                var err = p?.StandardError.ReadToEnd() ?? "";
-                p?.WaitForExit(3000);
+                UpdateStatusBar($"Sending {label} to {target}...");
 
-                if (!string.IsNullOrWhiteSpace(err))
+                // shutdown.exe can take half a minute to give up on an unreachable host;
+                // it used to run on the UI thread and freeze the window meanwhile.
+                var (exitCode, err) = await Task.Run(() =>
+                {
+                    using var p = Process.Start(psi) ?? throw new InvalidOperationException("shutdown.exe did not start");
+                    var stdoutTask = p.StandardOutput.ReadToEndAsync();
+                    var stderr = p.StandardError.ReadToEnd();
+                    p.WaitForExit();
+                    var stdout = stdoutTask.Result;
+                    return (p.ExitCode, string.IsNullOrWhiteSpace(stderr) ? stdout : stderr);
+                });
+
+                if (exitCode != 0 || !string.IsNullOrWhiteSpace(err))
                 {
                     MessageBox.Show(
-                        $"shutdown.exe returned an error:\n{err}\n\n" +
+                        $"shutdown.exe returned an error (code {exitCode}):\n{err}\n\n" +
                         "Tip: Remote shutdown requires:\n" +
                         "• File and Printer Sharing enabled on target\n" +
                         "• Target firewall rule \"Remote Shutdown\" active\n" +
@@ -829,7 +944,7 @@ namespace WOLManager
             }
             catch
             {
-                // Metoda 2: Explorer z parametrem /select (ArgumentList — brak injection)
+                // Method 2: Explorer with the path as an argument (ArgumentList - no injection)
                 try
                 {
                     var explorerProcess = new ProcessStartInfo
@@ -940,7 +1055,7 @@ namespace WOLManager
                         $"Tried: {networkPath}" +
                         (alternativePath != null ? $" and {alternativePath}" : "") + "\n\n" +
                         "Choose option:\n" +
-                        "• YES - Try with login (NET USE)\n" +
+                        "• YES - Sign in with a user name and password\n" +
                         "• NO - Show manual access instructions\n" +
                         "• CANCEL - Open Network Explorer (check availability)",
                         "Network resource access",
@@ -1008,47 +1123,40 @@ namespace WOLManager
                             using var credDlg = new NetworkCredentialForm(targetAddress);
                             if (credDlg.ShowDialog(this) == DialogResult.OK)
                             {
-                                // Choose NET USE target based on LAN/WAN
+                                // Choose the sign-in target based on LAN/WAN
                                 var connectTarget = isPrivate && !string.IsNullOrWhiteSpace(preferredName) ? nameOption : ipOption;
-                                var netProcess = new ProcessStartInfo
+                                var user = credDlg.Username;
+                                var password = credDlg.Password;
+
+                                // Windows networking API instead of `net use <path> <password>`:
+                                // the password no longer appears on a process command line.
+                                UpdateStatusBar($"Signing in to {connectTarget}...");
+                                var error = await Task.Run(() => NetworkConnection.Connect(connectTarget, user, password));
+                                var output = error == null ? "Signed in." : "";
+
+                                if (error != null)
                                 {
-                                    FileName = "net.exe",
-                                    UseShellExecute = false,
-                                    CreateNoWindow = true,
-                                    RedirectStandardOutput = true,
-                                    RedirectStandardError = true
-                                };
-                                // ArgumentList quotes each argument separately — no injection via
-                                // special characters in password or username (e.g. quotes)
-                                netProcess.ArgumentList.Add("use");
-                                netProcess.ArgumentList.Add(connectTarget);
-                                netProcess.ArgumentList.Add(credDlg.Password);
-                                netProcess.ArgumentList.Add("/user:" + credDlg.Username);
-                                netProcess.ArgumentList.Add("/persistent:no");
+                                    // Explorer would only show its own generic error - report the real one
+                                    UpdateStatusBar($"Sign-in to {connectTarget} failed");
+                                    MessageBox.Show($"Cannot sign in to {connectTarget} as {user}:\n{error}",
+                                        "Sign-in failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                    return;
+                                }
 
-                                using var p = Process.Start(netProcess);
-
-                                // Read streams BEFORE WaitForExit — a full pipe buffer
-                                // would otherwise deadlock the child process
-                                var output = p?.StandardOutput.ReadToEnd() ?? "";
-                                var error = p?.StandardError.ReadToEnd() ?? "";
-                                p?.WaitForExit(5000);
-
-                                // After NET USE attempt, try opening Explorer
+                                // Signed in - open the host in Explorer
                                 if (OpenNetworkPath(connectTarget))
                                 {
                                     UpdateStatusBar($"Connected to {computer.Name}");
                                 }
                                 else
                                 {
-                                    UpdateStatusBar("NET USE executed - check manually");
+                                    UpdateStatusBar("Sign-in attempted - check manually");
 
-                                    var result = $"NET USE executed - result:\n\n";
-                                    if (!string.IsNullOrEmpty(output)) result += $"OUTPUT: {output}\n";
-                                    if (!string.IsNullOrEmpty(error)) result += $"ERROR: {error}\n";
+                                    var result = $"Sign-in result:\n\n";
+                                    result += $"{output}\n";
                                     result += $"\nTry now manually via {(isPrivate ? "name" : "host/IP")}:\nWin+R → {(isPrivate && !string.IsNullOrWhiteSpace(preferredName) ? nameOption : ipOption)}";
 
-                                    MessageBox.Show(result, "NET USE result", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                                    MessageBox.Show(result, "Sign-in result", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                                     // Copy preferred path to clipboard
                                     var preferredPath = isPrivate && !string.IsNullOrWhiteSpace(preferredName) ? nameOption : ipOption;
@@ -1123,6 +1231,8 @@ namespace WOLManager
             if (b[0] == 192 && b[1] == 168) return true;
             // Link-local 169.254.0.0/16
             if (b[0] == 169 && b[1] == 254) return true;
+            // Shared address space 100.64.0.0/10 (CGNAT, Tailscale and similar overlay VPNs)
+            if (b[0] == 100 && b[1] >= 64 && b[1] <= 127) return true;
             return false;
         }
 
@@ -1222,6 +1332,8 @@ namespace WOLManager
         public string PingType { get; set; } = "ICMP";
         public string SshUser { get; set; } = "";
         public string Notes { get; set; } = "";
+        // Runtime state only - not worth persisting
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool IsOnline { get; set; }
     }
 }

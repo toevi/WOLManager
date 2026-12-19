@@ -6,7 +6,7 @@
 ; installer filename. Keeping it short (e.g. "1.1" for release v1.1.1) made the
 ; installed version disagree with the package version and produced two different
 ; releases carrying an identically named WOLManager-Setup-1.1.exe.
-#define MyAppVersion "1.1.2"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "tmfgroup"
 #define MyAppExeName "WOLManager.exe"
 
@@ -59,6 +59,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "..\publish\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 ; Ikona kopiowana do folderu aplikacji (dla skrótów)
 Source: "..\ico.ico"; DestDir: "{app}"; Flags: ignoreversion
+; Licenses: ours (MIT) and everything bundled in the self-contained exe (.NET, Windows Forms)
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 ; Skrót w menu Start

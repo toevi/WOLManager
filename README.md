@@ -15,7 +15,7 @@ A Windows desktop tool for network administrators — Wake-on-LAN, remote power 
 | **Network Share** | Browses `\\hostname` in Explorer; credential dialog on failure |
 | **Info / Port Scan** | Pings host, detects OS from TTL, scans 20 common TCP ports in parallel |
 | **Network Scanner** | Auto-discovers Windows computers on LAN (ping + ARP + hostname) |
-| **System Tray** | Minimize to tray; balloon notification when a woken computer comes online |
+| **System Tray** | Minimize to tray; balloon notification when a woken computer comes online (watched for up to 2 minutes after Wake Up) |
 | **Notes** | Free-text notes per computer (role, location, owner) |
 | **Status polling** | Online / offline status refreshed every 10 seconds |
 
@@ -39,7 +39,13 @@ Auto-discovers active computers on the LAN — click **Scan Network**, tick the 
 
 ## Installation
 
-Download `WOLManager-Setup-1.1.exe` from [Releases](../../releases/latest) and run it.  
+With winget:
+
+```
+winget install toevi.WOLManager
+```
+
+Or download `WOLManager-Setup-<version>.exe` from [Releases](../../releases/latest) and run it.  
 The installer places files in `Program Files` (requires admin rights).  
 Configuration is stored in `%APPDATA%\WOLManager\computers.json` — survives reinstalls and updates.
 
@@ -80,10 +86,19 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 ## Security
 
 - All external processes launched via `ProcessStartInfo.ArgumentList` — no shell string interpolation
+- Network share sign-in uses the Windows networking API (`WNetAddConnection2`) — the password never appears on a process command line
 - SSH target validated with a strict regex before reaching any terminal emulator (blocks shell metacharacters even from attacker-controlled DNS hostnames)
 - Port scan uses pure .NET `TcpClient.ConnectAsync` — no shell, no data read, port is a typed `int`
-- Config stored in `%APPDATA%\WOLManager\` (not Program Files — no elevated writes at runtime)
+- Config stored in `%APPDATA%\WOLManager\` (not Program Files — no elevated writes at runtime); written atomically, and an unreadable file is kept aside as `computers.json.broken-<date>` instead of being overwritten
+
+## Privacy
+
+WOL Manager collects and sends no data: no account, no ads, no telemetry. Details: [PRIVACY.md](PRIVACY.md).
 
 ## License
 
-[MIT](LICENSE) — © 2025 tmfgroup
+[MIT](LICENSE) — © 2025–2026 Tomek Masłowski (tmfgroup)
+
+The release is self-contained: the .NET runtime and Windows Forms (both MIT, .NET Foundation) are built into the exe. Their licenses and notices are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which the installer copies next to the program (About → Licenses). Regenerate it after a .NET update with `tools/collect-licenses.ps1`.
+
+The app icon is our own, drawn by `tools/make-icon.ps1`.

@@ -8,7 +8,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>ico.ico</ApplicationIcon>
     <!-- Keep in sync with MyAppVersion in Installer\WOLManager.iss. -->
-    <Version>1.1.2</Version>
+    <Version>1.2.0</Version>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Window and tray icon; drawn by tools\make-icon.ps1 -->
+    <EmbeddedResource Include="ico.ico" LogicalName="WOLManager.AppIcon.ico" />
+  </ItemGroup>
 
 </Project>

@@ -26,8 +26,11 @@ namespace WOLManager
 
         private void LoadHelpContent()
         {
+            // Version comes from the assembly, so Help never shows a stale number again
+            string version = AboutForm.AppVersion;
+
             string helpText =
-"WOL MANAGER 1.1  -  Help & User Guide\r\n" +
+"WOL MANAGER " + version + "  -  Help & User Guide\r\n" +
 "=======================================\r\n" +
 "\r\n" +
 "OVERVIEW\r\n" +
@@ -53,8 +56,9 @@ namespace WOLManager
 "    RDP              -- opens mstsc.exe connected to selected computer\r\n" +
 "    SSH              -- opens Windows Terminal (or cmd) with ssh [user@]host\r\n" +
 "                        Set SSH Username in Edit dialog to skip the prompt.\r\n" +
-"    Network Share    -- opens \\\\hostname in Explorer; prompts for credentials\r\n" +
-"                        if the direct connection fails\r\n" +
+"    Network Share    -- opens \\\\hostname in Explorer; if that fails, offers\r\n" +
+"                        to sign in with a user name and password (the\r\n" +
+"                        password is never passed on a command line)\r\n" +
 "    Info / Port Scan -- pings host, shows TTL-based OS hint, scans 20 common\r\n" +
 "                        TCP ports in parallel (FTP, HTTP, RDP, SMB, SSH, ...)\r\n" +
 "\r\n" +
@@ -62,11 +66,12 @@ namespace WOLManager
 "    Add       -- manually add a computer with all details\r\n" +
 "    Add Scan  -- scan LAN, pick computers from the discovered list\r\n" +
 "    Edit      -- change name, IP, MAC, port, ping type, SSH user, notes\r\n" +
-"    Remove    -- delete computer from list\r\n" +
+"    Remove    -- delete computer from list (asks for confirmation)\r\n" +
 "\r\n" +
 "  BOTTOM\r\n" +
 "    Refresh   -- re-check online/offline status of all computers now\r\n" +
 "    Help      -- this window\r\n" +
+"    About     -- version, developer, links (source, bugs, privacy, licenses)\r\n" +
 "\r\n" +
 "=======================================\r\n" +
 "\r\n" +
@@ -78,7 +83,8 @@ namespace WOLManager
 "\r\n" +
 "  2. Wake up a computer\r\n" +
 "       Double-click the row  OR  select + click Wake Up\r\n" +
-"       Status updates automatically after 3 s\r\n" +
+"       The status bar shows the wait; WOL Manager keeps checking for\r\n" +
+"       up to 2 minutes and reports as soon as the computer answers\r\n" +
 "\r\n" +
 "  3. Remote access\r\n" +
 "       Select computer -> RDP / SSH / Network Share\r\n" +
@@ -93,7 +99,8 @@ namespace WOLManager
 "\r\n" +
 "  Minimizing the window sends WOL Manager to the notification area.\r\n" +
 "  Double-click the tray icon (or right-click -> Open) to restore.\r\n" +
-"  A balloon notification appears when a woken computer comes online.\r\n" +
+"  A balloon notification appears when a woken computer comes online\r\n" +
+"  (watched for up to 2 minutes after Wake Up).\r\n" +
 "\r\n" +
 "=======================================\r\n" +
 "\r\n" +
@@ -171,15 +178,28 @@ namespace WOLManager
 "\r\n" +
 "ABOUT\r\n" +
 "\r\n" +
-"  WOL Manager 1.1\r\n" +
-"  Author  : Tomek Maselko\r\n" +
-"  Company : tmfgroup\r\n" +
-"  License : MIT\r\n" +
-"  GitHub  : https://github.com/toevi/WOLManager\r\n" +
+"  WOL Manager " + version + "\r\n" +
+"  Wake-on-LAN and remote management for Windows\r\n" +
+"\r\n" +
+"  Developer : " + AboutForm.Developer + "\r\n" +
+"  Website   : " + AboutForm.WebsiteUrl + " (all our apps)\r\n" +
+"  Source    : " + AboutForm.RepoUrl + "\r\n" +
+"  Bugs      : " + AboutForm.RepoUrl + "/issues\r\n" +
+"  Privacy   : " + AboutForm.PrivacyUrl + "\r\n" +
+"  License   : MIT - free and open source (LICENSE.txt)\r\n" +
+"  Licenses  : THIRD-PARTY-NOTICES.txt in the program folder - the .NET\r\n" +
+"              runtime and Windows Forms built into the exe (MIT)\r\n" +
+"\r\n" +
+"  WOL Manager is free: no paid version, no in-app purchases, no ads,\r\n" +
+"  no account, and no donations. It does not collect or send any data\r\n" +
+"  to the author. It is a hobby project, so there is no guaranteed support.\r\n" +
+"  The About button in the main window shows the same with clickable links.\r\n" +
 "\r\n" +
 "  Config  : %APPDATA%\\WOLManager\\computers.json\r\n" +
+"            (if it cannot be read, a copy is kept next to it as\r\n" +
+"             computers.json.broken-<date> and you are told)\r\n" +
 "\r\n" +
-"  (c) 2025 tmfgroup\r\n" +
+"  (c) 2025-2026 Tomek Masłowski / tmfgroup\r\n" +
 "=======================================";
 
             if (txtHelp != null)

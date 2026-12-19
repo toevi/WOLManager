@@ -27,7 +27,7 @@ namespace WOLManager
             this.lblTitle.Location = new Point(12, 12);
             this.lblTitle.Name = "lblTitle";
             this.lblTitle.Size = new Size(660, 30);
-            this.lblTitle.Text = "?? WOL MANAGER - Help & Information";
+            this.lblTitle.Text = "WOL MANAGER - Help && Information";
             this.lblTitle.Font = new Font("Microsoft Sans Serif", 14F, FontStyle.Bold);
             this.lblTitle.ForeColor = Color.DarkBlue;
             this.lblTitle.TextAlign = ContentAlignment.MiddleCenter;
