@@ -39,6 +39,7 @@ namespace WOLManager
             btnRemove         = new Button();
             btnSetName        = new Button();
             btnHelp           = new Button();
+            btnAbout          = new Button();
 
             notifyIcon1       = new NotifyIcon(components);
             contextMenuTray   = new ContextMenuStrip(components);
@@ -205,10 +206,18 @@ namespace WOLManager
             btnHelp.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btnHelp.Location = new Point(758, 462);
             btnHelp.Name = "btnHelp";
-            btnHelp.Size = new Size(210, 28);
+            btnHelp.Size = new Size(103, 28);
             btnHelp.TabIndex = 8;
             btnHelp.Text = "Help";
             btnHelp.UseVisualStyleBackColor = true;
+
+            btnAbout.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnAbout.Location = new Point(865, 462);
+            btnAbout.Name = "btnAbout";
+            btnAbout.Size = new Size(103, 28);
+            btnAbout.TabIndex = 10;
+            btnAbout.Text = "About";
+            btnAbout.UseVisualStyleBackColor = true;
 
             // statusStrip
             statusStrip.Items.AddRange(new ToolStripItem[] { statusLabel });
@@ -231,6 +240,7 @@ namespace WOLManager
             Controls.Add(grpComputers);
             Controls.Add(btnSetName);
             Controls.Add(btnHelp);
+            Controls.Add(btnAbout);
             Controls.Add(statusStrip);
             Icon = (Icon)resources.GetObject("$this.Icon");
             Name = "Form1";
@@ -261,6 +271,7 @@ namespace WOLManager
         private System.Windows.Forms.Button btnInfo;
         private System.Windows.Forms.Button btnHelp;
         private System.Windows.Forms.Button btnSetName;
+        private System.Windows.Forms.Button btnAbout;
         private System.Windows.Forms.StatusStrip statusStrip;
         private System.Windows.Forms.ToolStripStatusLabel statusLabel;
         private System.Windows.Forms.GroupBox grpPower;

@@ -51,6 +51,7 @@ namespace WOLManager
             btnRemove.Click  += BtnRemove_Click;
             // Misc
             btnHelp.Click    += BtnHelp_Click;
+            btnAbout.Click   += (s, e) => { using var about = new AboutForm(Icon); about.ShowDialog(this); };
             btnSetName.Click += StatusTimer_Tick;
 
             dgvComputers.CellDoubleClick += DgvComputers_CellDoubleClick;

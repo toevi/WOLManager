@@ -27,8 +27,7 @@ namespace WOLManager
         private void LoadHelpContent()
         {
             // Version comes from the assembly, so Help never shows a stale number again
-            var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
-            string version = $"{v.Major}.{v.Minor}.{v.Build}";
+            string version = AboutForm.AppVersion;
 
             string helpText =
 "WOL MANAGER " + version + "  -  Help & User Guide\r\n" +
@@ -72,6 +71,7 @@ namespace WOLManager
 "  BOTTOM\r\n" +
 "    Refresh   -- re-check online/offline status of all computers now\r\n" +
 "    Help      -- this window\r\n" +
+"    About     -- version, developer, links (source, bugs, privacy)\r\n" +
 "\r\n" +
 "=======================================\r\n" +
 "\r\n" +
@@ -179,16 +179,25 @@ namespace WOLManager
 "ABOUT\r\n" +
 "\r\n" +
 "  WOL Manager " + version + "\r\n" +
-"  Author  : Tomek Maselko\r\n" +
-"  Company : tmfgroup\r\n" +
-"  License : MIT\r\n" +
-"  GitHub  : https://github.com/toevi/WOLManager\r\n" +
+"  Wake-on-LAN and remote management for Windows\r\n" +
+"\r\n" +
+"  Developer : " + AboutForm.Developer + "\r\n" +
+"  Website   : " + AboutForm.WebsiteUrl + " (all our apps)\r\n" +
+"  Source    : " + AboutForm.RepoUrl + "\r\n" +
+"  Bugs      : " + AboutForm.RepoUrl + "/issues\r\n" +
+"  Privacy   : " + AboutForm.PrivacyUrl + "\r\n" +
+"  License   : MIT - free and open source\r\n" +
+"\r\n" +
+"  WOL Manager is free: no paid version, no in-app purchases, no ads,\r\n" +
+"  no account, and no donations. It does not collect or send any data\r\n" +
+"  to the author. It is a hobby project, so there is no guaranteed support.\r\n" +
+"  The About button in the main window shows the same with clickable links.\r\n" +
 "\r\n" +
 "  Config  : %APPDATA%\\WOLManager\\computers.json\r\n" +
 "            (if it cannot be read, a copy is kept next to it as\r\n" +
 "             computers.json.broken-<date> and you are told)\r\n" +
 "\r\n" +
-"  (c) 2025 tmfgroup\r\n" +
+"  (c) 2025-2026 Tomek Masłowski / tmfgroup\r\n" +
 "=======================================";
 
             if (txtHelp != null)

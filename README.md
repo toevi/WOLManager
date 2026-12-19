@@ -91,6 +91,10 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 - Port scan uses pure .NET `TcpClient.ConnectAsync` — no shell, no data read, port is a typed `int`
 - Config stored in `%APPDATA%\WOLManager\` (not Program Files — no elevated writes at runtime); written atomically, and an unreadable file is kept aside as `computers.json.broken-<date>` instead of being overwritten
 
+## Privacy
+
+WOL Manager collects and sends no data: no account, no ads, no telemetry. Details: [PRIVACY.md](PRIVACY.md).
+
 ## License
 
 [MIT](LICENSE) — © 2025 tmfgroup
