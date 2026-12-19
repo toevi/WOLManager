@@ -118,7 +118,7 @@ namespace WOLManager
 
             try
             {
-                if (_wakeWatch.Count == 0)
+                if (!AnyWakeWatch())
                     UpdateStatusBar("Checking computers status...");
 
                 // Snapshot the list — it may change while the check is running
@@ -126,7 +126,11 @@ namespace WOLManager
 
                 var tasks = snapshot.Select(async computer =>
                 {
-                    computer.IsOnline = await IsComputerOnline(computer);
+                    bool online = await IsComputerOnline(computer);
+                    // A wake watch owns this computer's status: an older offline result from this
+                    // check must not overwrite the "online" the watch may have set meanwhile
+                    if (!IsWakeWatched(computer))
+                        computer.IsOnline = online;
                     return computer;
                 });
 
@@ -146,7 +150,7 @@ namespace WOLManager
                 var onlineCount = snapshot.Count(c => c.IsOnline);
                 var totalCount = snapshot.Count;
                 // Do not overwrite the "waiting for ... to come online" progress of a wake
-                if (_wakeWatch.Count == 0)
+                if (!AnyWakeWatch())
                     UpdateStatusBar($"Status updated: {onlineCount}/{totalCount} computers online");
             }
             finally
@@ -211,7 +215,9 @@ namespace WOLManager
             try
             {
                 var json = File.ReadAllText(path);
-                computers = JsonSerializer.Deserialize<List<Computer>>(json) ?? new List<Computer>();
+                // A JSON "null" root is as unusable as a broken file - do not let it pass as an empty list
+                computers = JsonSerializer.Deserialize<List<Computer>>(json)
+                    ?? throw new JsonException("The file holds no computer list (null).");
 
                 // Write the migrated list to the current location right away
                 if (path != CONFIG_FILE) SaveComputers();
@@ -222,16 +228,36 @@ namespace WOLManager
                 // losing every computer. Keep a copy aside and tell the user.
                 computers = new List<Computer>();
                 string backup = path + $".broken-{DateTime.Now:yyyyMMdd-HHmmss}";
-                try { File.Copy(path, backup, overwrite: false); } catch { backup = "(copy failed)"; }
+                string note;
+                try
+                {
+                    File.Copy(path, backup, overwrite: false);
+                    note = $"Copy kept as: {backup}";
+                }
+                catch (Exception copyEx)
+                {
+                    // Without a copy, saving would destroy the only version of the list: refuse to save
+                    _saveBlocked = true;
+                    note = $"A copy could not be made ({copyEx.Message}).\n" +
+                           "Changes will NOT be saved until the file is fixed or moved away and WOL Manager is restarted.";
+                }
                 MessageBox.Show(
                     $"The computer list could not be read and was not loaded:\n{ex.Message}\n\n" +
-                    $"File: {path}\nCopy kept as: {backup}",
+                    $"File: {path}\n{note}",
                     "WOL Manager", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
+        // Set when an unreadable list could not be backed up; saving would overwrite it.
+        private bool _saveBlocked;
+
         private void SaveComputers()
         {
+            if (_saveBlocked)
+            {
+                UpdateStatusBar("Not saved: the unreadable computer list could not be backed up (see the message at start)");
+                return;
+            }
             try
             {
                 var dir = Path.GetDirectoryName(CONFIG_FILE);
@@ -241,7 +267,8 @@ namespace WOLManager
                 }
                 var json = JsonSerializer.Serialize(computers, new JsonSerializerOptions { WriteIndented = true });
                 // Write to a temp file first so a crash or full disk never leaves a half-written list
-                var tmp = CONFIG_FILE + ".tmp";
+                // Unique name, so two instances saving at once never share a temp file
+                var tmp = CONFIG_FILE + "." + Path.GetRandomFileName() + ".tmp";
                 File.WriteAllText(tmp, json);
                 File.Move(tmp, CONFIG_FILE, overwrite: true);
             }
@@ -301,8 +328,14 @@ namespace WOLManager
                         // Bind to a specific NIC so the packet exits through that interface
                         using var client = new UdpClient(new IPEndPoint(localIp, 0)) { EnableBroadcast = true };
                         foreach (var ep in targets)
-                            client.Send(packet, packet.Length, ep);
-                        sentAny = true;
+                        {
+                            try
+                            {
+                                client.Send(packet, packet.Length, ep);
+                                sentAny = true;   // one packet out is a success
+                            }
+                            catch { /* try the next target */ }
+                        }
                     }
                     catch { /* try the next adapter */ }
                 }
@@ -311,8 +344,13 @@ namespace WOLManager
                 if (!sentAny)
                 {
                     using var client = new UdpClient { EnableBroadcast = true };
+                    Exception? last = null;
                     foreach (var ep in targets)
-                        client.Send(packet, packet.Length, ep);
+                    {
+                        try { client.Send(packet, packet.Length, ep); sentAny = true; }
+                        catch (Exception ex) { last = ex; }
+                    }
+                    if (!sentAny) throw last ?? new InvalidOperationException("No network adapter could send the packet.");
                 }
                 return true;
             }
@@ -426,7 +464,11 @@ namespace WOLManager
         private const int WakeWatchSeconds = 120;
         private const int WakeWatchStepSeconds = 5;
         // Computers currently being watched after a wake, so repeated clicks do not stack watchers.
+        // Status checks read it from a worker thread, so every access takes the lock.
         private readonly HashSet<Computer> _wakeWatch = new();
+
+        private bool AnyWakeWatch() { lock (_wakeWatch) return _wakeWatch.Count > 0; }
+        private bool IsWakeWatched(Computer c) { lock (_wakeWatch) return _wakeWatch.Contains(c); }
 
         private async Task WakeUpComputer(Computer computer)
         {
@@ -438,7 +480,9 @@ namespace WOLManager
                     return;
                 }
 
-                if (!_wakeWatch.Add(computer))
+                bool added;
+                lock (_wakeWatch) added = _wakeWatch.Add(computer);
+                if (!added)
                 {
                     UpdateStatusBar($"Magic packet sent again to {computer.Name} - still waiting for it to come online");
                     return;
@@ -448,9 +492,11 @@ namespace WOLManager
                 {
                     // Used to check once after 3 s, which almost never caught a booting machine.
                     // Watch for up to 2 minutes instead and report as soon as it answers.
-                    for (int waited = 0; waited < WakeWatchSeconds; waited += WakeWatchStepSeconds)
+                    // Deadline on elapsed time, so slow probes do not stretch the 2 minutes
+                    var watch = Stopwatch.StartNew();
+                    while (watch.Elapsed.TotalSeconds < WakeWatchSeconds)
                     {
-                        UpdateStatusBar($"Magic packet sent to {computer.Name} - waiting for it to come online ({waited} s)");
+                        UpdateStatusBar($"Magic packet sent to {computer.Name} - waiting for it to come online ({(int)watch.Elapsed.TotalSeconds} s)");
                         await Task.Delay(WakeWatchStepSeconds * 1000);
                         if (IsDisposed || !computers.Contains(computer)) return;
 
@@ -474,7 +520,7 @@ namespace WOLManager
                 }
                 finally
                 {
-                    _wakeWatch.Remove(computer);
+                    lock (_wakeWatch) _wakeWatch.Remove(computer);
                 }
             }
             catch (Exception ex)
