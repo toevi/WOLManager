@@ -16,7 +16,7 @@ namespace WOLManager
         private void SetupForm()
         {
             this.Text = "WOL Manager - Help & Information";
-            this.Size = new Size(700, 600);
+            // Client area from the designer (684x582); an outer Size here clipped the Close button
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
