@@ -17,7 +17,7 @@ namespace WOLManager
         {
             if (string.IsNullOrWhiteSpace(txtComputerName.Text))
             {
-                MessageBox.Show("Wpisz nazwê komputera!", "Wymagana nazwa", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Enter a computer name.", "Name required", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 txtComputerName.Focus();
                 return;
             }
@@ -51,11 +51,11 @@ namespace WOLManager
                     
                     if (string.IsNullOrEmpty(clipboardContent))
                     {
-                        MessageBox.Show("Schowek jest pusty!", "Schowek", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show("The clipboard is empty.", "Clipboard", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
 
-                    // SprawdŸ czy to œcie¿ka UNC
+                    // UNC path?
                     if (clipboardContent.StartsWith("\\\\"))
                     {
                         var uncPath = clipboardContent.TrimStart('\\');
@@ -66,47 +66,47 @@ namespace WOLManager
                         {
                             txtComputerName.Text = computerName.ToUpper();
                             MessageBox.Show(
-                                $"Znaleziono œcie¿kê UNC: {clipboardContent}\n" +
-                                $"Wyci¹gniêto nazwê: {computerName.ToUpper()}",
-                                "Sukces",
+                                $"Found UNC path: {clipboardContent}\n" +
+                                $"Extracted name: {computerName.ToUpper()}",
+                                "Clipboard",
                                 MessageBoxButtons.OK,
                                 MessageBoxIcon.Information);
                             return;
                         }
                     }
 
-                    // SprawdŸ czy to mo¿e byæ sama nazwa komputera
+                    // A bare computer name?
                     if (!clipboardContent.Contains("\\") && !clipboardContent.Contains("/") && 
                         !clipboardContent.Contains(" ") && clipboardContent.Length > 3)
                     {
                         txtComputerName.Text = clipboardContent.ToUpper();
                         MessageBox.Show(
-                            $"U¿yto zawartoœci schowka jako nazwy komputera:\n{clipboardContent.ToUpper()}",
-                            "Sukces",
+                            $"Using clipboard content as the computer name:\n{clipboardContent.ToUpper()}",
+                            "Clipboard",
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Information);
                         return;
                     }
 
-                    // Jeœli nic nie pasuje, poka¿ zawartoœæ
+                    // Nothing matched - show what the clipboard holds
                     MessageBox.Show(
-                        $"Zawartoœæ schowka:\n{clipboardContent}\n\n" +
-                        "To nie wygl¹da na nazwê komputera ani œcie¿kê UNC.\n" +
-                        "Oczekiwane formaty:\n" +
-                        "• \\\\NAZWA-KOMPUTERA\n" +
-                        "• NAZWA-KOMPUTERA",
-                        "Nierozpoznany format",
+                        $"Clipboard content:\n{clipboardContent}\n\n" +
+                        "This does not look like a computer name or a UNC path.\n" +
+                        "Expected formats:\n" +
+                        "â€¢ \\\\COMPUTER-NAME\n" +
+                        "â€¢ COMPUTER-NAME",
+                        "Unrecognized format",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                 }
                 else
                 {
-                    MessageBox.Show("Schowek nie zawiera tekstu!", "Schowek", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("The clipboard holds no text.", "Clipboard", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"B³¹d odczytu schowka: {ex.Message}", "B³¹d", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"Cannot read the clipboard: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

@@ -68,17 +68,17 @@ namespace WOLManager
                     MessageBox.Show(
                         "No active computers found on the network.\n\n" +
                         "Possible causes:\n" +
-                        "� All computers are turned off\n" +
-                        "� Firewall blocks ping/communication\n" +
-                        "� You are on an isolated network\n" +
-                        "� ICMP is blocked on the router",
+                        "• All computers are turned off\n" +
+                        "• Firewall blocks ping/communication\n" +
+                        "• You are on an isolated network\n" +
+                        "• ICMP is blocked on the router",
                         "No active computers",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
                     return;
                 }
 
-                // Wype�nij list� z checkboxami
+                // Fill the list with checkboxes
                 LoadComputersToList();
                 
                 lblStatus.Text = $"Found {allComputers.Count} computers. Select computers to add:";

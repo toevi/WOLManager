@@ -33,7 +33,7 @@ namespace WOLManager
             this.lblInstruction.Location = new Point(12, 12);
             this.lblInstruction.Name = "lblInstruction";
             this.lblInstruction.Size = new Size(360, 40);
-            this.lblInstruction.Text = "Wpisz dok³adn¹ NAZWÊ komputera z Explorer - Sieæ:\n(Nazwa musi byæ identyczna jak w sieci!)";
+            this.lblInstruction.Text = "Enter the exact computer NAME as shown in Explorer - Network:\n(it must match the network name exactly)";
             this.lblInstruction.ForeColor = Color.DarkBlue;
             this.lblInstruction.Font = new Font("Microsoft Sans Serif", 9F, FontStyle.Bold);
 
@@ -41,7 +41,7 @@ namespace WOLManager
             this.lblExample.Location = new Point(12, 55);
             this.lblExample.Name = "lblExample";
             this.lblExample.Size = new Size(360, 20);
-            this.lblExample.Text = "Przyk³ad: DESKTOP-ABC123, LAPTOP-USER, SERWER01";
+            this.lblExample.Text = "Example: DESKTOP-ABC123, LAPTOP-USER, SERVER01";
             this.lblExample.ForeColor = Color.Gray;
             this.lblExample.Font = new Font("Microsoft Sans Serif", 8F, FontStyle.Italic);
 
@@ -49,7 +49,7 @@ namespace WOLManager
             this.txtComputerName.Location = new Point(12, 80);
             this.txtComputerName.Name = "txtComputerName";
             this.txtComputerName.Size = new Size(280, 23);
-            this.txtComputerName.PlaceholderText = "Wpisz nazwê komputera (np. DESKTOP-ABC123)";
+            this.txtComputerName.PlaceholderText = "Computer name (e.g. DESKTOP-ABC123)";
             this.txtComputerName.Font = new Font("Microsoft Sans Serif", 10F, FontStyle.Regular);
             this.txtComputerName.KeyPress += txtComputerName_KeyPress;
 
@@ -57,7 +57,7 @@ namespace WOLManager
             this.btnCheckClipboard.Location = new Point(297, 80);
             this.btnCheckClipboard.Name = "btnCheckClipboard";
             this.btnCheckClipboard.Size = new Size(75, 23);
-            this.btnCheckClipboard.Text = "Schowek";
+            this.btnCheckClipboard.Text = "Clipboard";
             this.btnCheckClipboard.UseVisualStyleBackColor = true;
             this.btnCheckClipboard.Click += btnCheckClipboard_Click;
             this.btnCheckClipboard.Font = new Font("Microsoft Sans Serif", 8F, FontStyle.Regular);
@@ -74,7 +74,7 @@ namespace WOLManager
             this.btnCancel.Location = new Point(297, 115);
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new Size(75, 30);
-            this.btnCancel.Text = "Anuluj";
+            this.btnCancel.Text = "Cancel";
             this.btnCancel.UseVisualStyleBackColor = true;
             this.btnCancel.Click += btnCancel_Click;
 
@@ -93,7 +93,7 @@ namespace WOLManager
             this.MinimizeBox = false;
             this.Name = "ComputerNameInputForm";
             this.StartPosition = FormStartPosition.CenterParent;
-            this.Text = "Wpisz nazwê komputera";
+            this.Text = "Enter computer name";
             this.ResumeLayout(false);
             this.PerformLayout();
         }
