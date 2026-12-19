@@ -1,4 +1,4 @@
-namespace WOLManager
+﻿namespace WOLManager
 {
     partial class Form1
     {
@@ -242,7 +242,8 @@ namespace WOLManager
             Controls.Add(btnHelp);
             Controls.Add(btnAbout);
             Controls.Add(statusStrip);
-            Icon = (Icon)resources.GetObject("$this.Icon");
+            // Same file as the exe icon (ico.ico, embedded), so window, tray and exe never differ
+            Icon = new Icon(typeof(Form1).Assembly.GetManifestResourceStream("WOLManager.AppIcon.ico")!);
             Name = "Form1";
             Text = "WOL MANAGER tmfgroup";
             Load += Form1_Load;

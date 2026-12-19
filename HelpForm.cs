@@ -71,7 +71,7 @@ namespace WOLManager
 "  BOTTOM\r\n" +
 "    Refresh   -- re-check online/offline status of all computers now\r\n" +
 "    Help      -- this window\r\n" +
-"    About     -- version, developer, links (source, bugs, privacy)\r\n" +
+"    About     -- version, developer, links (source, bugs, privacy, licenses)\r\n" +
 "\r\n" +
 "=======================================\r\n" +
 "\r\n" +
@@ -186,7 +186,9 @@ namespace WOLManager
 "  Source    : " + AboutForm.RepoUrl + "\r\n" +
 "  Bugs      : " + AboutForm.RepoUrl + "/issues\r\n" +
 "  Privacy   : " + AboutForm.PrivacyUrl + "\r\n" +
-"  License   : MIT - free and open source\r\n" +
+"  License   : MIT - free and open source (LICENSE.txt)\r\n" +
+"  Licenses  : THIRD-PARTY-NOTICES.txt in the program folder - the .NET\r\n" +
+"              runtime and Windows Forms built into the exe (MIT)\r\n" +
 "\r\n" +
 "  WOL Manager is free: no paid version, no in-app purchases, no ads,\r\n" +
 "  no account, and no donations. It does not collect or send any data\r\n" +

@@ -6,3 +6,4 @@
 - Remove asks for confirmation; the tray hint is shown once per session
 - Fixed broken characters in the sign-in and computer-name dialogs, which are now in English like the rest of the app
 - New About window (version, developer, links to source, bug reports and the privacy policy) and a privacy policy (PRIVACY.md)
+- New app icon of our own (the old one was an unlicensed stock image); licenses of the bundled .NET runtime and Windows Forms are installed next to the program (About -> Licenses)

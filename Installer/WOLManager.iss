@@ -59,6 +59,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "..\publish\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 ; Ikona kopiowana do folderu aplikacji (dla skrótów)
 Source: "..\ico.ico"; DestDir: "{app}"; Flags: ignoreversion
+; Licenses: ours (MIT) and everything bundled in the self-contained exe (.NET, Windows Forms)
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 ; Skrót w menu Start

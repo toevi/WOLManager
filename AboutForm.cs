@@ -9,6 +9,7 @@ namespace WOLManager
         public const string RepoUrl = "https://github.com/toevi/WOLManager";
         public const string PrivacyUrl = RepoUrl + "/blob/main/PRIVACY.md";
         public const string WebsiteUrl = "https://tmfgroup.dev";
+        public const string NoticesFile = "THIRD-PARTY-NOTICES.txt";
 
         // Taken from <Version> in WOLManager.csproj, so About never lags behind a release.
         public static string AppVersion
@@ -113,6 +114,7 @@ namespace WOLManager
             links.Controls.Add(Link("Source code", RepoUrl, autoWidth: true));
             links.Controls.Add(Link("Report a bug", RepoUrl + "/issues", autoWidth: true));
             links.Controls.Add(Link("Privacy", PrivacyUrl, autoWidth: true));
+            links.Controls.Add(Link("Licenses", LicensesTarget(), autoWidth: true));
             var linksRow = new Panel { Height = 26, Width = width, Margin = new Padding(0) };
             linksRow.Controls.Add(links);
             linksRow.Layout += (s, e) => links.Left = (linksRow.Width - links.PreferredSize.Width) / 2;
@@ -127,6 +129,13 @@ namespace WOLManager
             AcceptButton = btnClose;
             CancelButton = btnClose;
             Controls.Add(panel);
+        }
+
+        // Installed copy next to the exe (the installer puts it there); the repo copy otherwise.
+        private static string LicensesTarget()
+        {
+            var local = Path.Combine(AppContext.BaseDirectory, NoticesFile);
+            return File.Exists(local) ? local : RepoUrl + "/blob/main/" + NoticesFile;
         }
 
         private static LinkLabel Link(string text, string url, bool autoWidth = false)

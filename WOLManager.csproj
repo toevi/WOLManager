@@ -11,4 +11,9 @@
     <Version>1.2.0</Version>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Window and tray icon; drawn by tools\make-icon.ps1 -->
+    <EmbeddedResource Include="ico.ico" LogicalName="WOLManager.AppIcon.ico" />
+  </ItemGroup>
+
 </Project>
