@@ -97,7 +97,7 @@ WOL Manager collects and sends no data: no account, no ads, no telemetry. Detail
 
 ## License
 
-[MIT](LICENSE) — © 2025 tmfgroup
+[MIT](LICENSE) — © 2025–2026 Tomek Masłowski (tmfgroup)
 
 The release is self-contained: the .NET runtime and Windows Forms (both MIT, .NET Foundation) are built into the exe. Their licenses and notices are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which the installer copies next to the program (About → Licenses). Regenerate it after a .NET update with `tools/collect-licenses.ps1`.
 
